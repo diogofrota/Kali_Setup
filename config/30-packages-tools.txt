@@ -1,0 +1,17 @@
+# Perfis de ferramentas. Os pacotes comuns já constam nos inventários 06, 14 e 17.
+# nome|categoria|prioridade|método|pacote-ou-origem|comando-validacao|arquitetura
+micro|terminal|OPTIONAL|apt|micro|micro|nativa ou all via APT
+htop|terminal|OPTIONAL|apt|htop|htop|nativa ou all via APT
+dos2unix|terminal|OPTIONAL|apt|dos2unix|dos2unix|nativa ou all via APT
+lnav|auditoria|OPTIONAL|apt|lnav|lnav|nativa ou all via APT
+gitleaks|auditoria|OPTIONAL|apt|gitleaks|gitleaks|nativa ou all via APT
+awscli|cloud|OPTIONAL|apt|awscli|aws|nativa ou all via APT
+trivy|cloud|OPTIONAL|apt|trivy|trivy|nativa ou all via APT
+sleuthkit|forense|OPTIONAL|apt|sleuthkit|fls|nativa ou all via APT
+exiftool|forense|OPTIONAL|apt|libimage-exiftool-perl|exiftool|nativa ou all via APT
+hashdeep|forense|OPTIONAL|apt|hashdeep|hashdeep|nativa ou all via APT
+sqlite3|forense|OPTIONAL|apt|sqlite3|sqlite3|nativa ou all via APT
+sqlitebrowser|forense|OPTIONAL|apt|sqlitebrowser|sqlitebrowser|nativa ou all via APT
+libreoffice-writer|relatorios|OPTIONAL|apt|libreoffice-writer|libreoffice|nativa ou all via APT
+pandoc|relatorios|OPTIONAL|apt|pandoc|pandoc|nativa ou all via APT
+flameshot|relatorios|OPTIONAL|apt|flameshot|flameshot|nativa ou all via APT

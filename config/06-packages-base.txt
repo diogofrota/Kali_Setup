@@ -7,7 +7,7 @@ jq|base|CORE|apt|jq|jq --version|ARM64 via pacote Kali
 yq|base|OPTIONAL|apt|yq|yq --version|ARM64 via pacote Kali
 unzip|base|CORE|apt|unzip|unzip -v|ARM64 via pacote Kali
 zip|base|CORE|apt|zip|zip -v|ARM64 via pacote Kali
-p7zip-full|base|RECOMMENDED|apt|p7zip-full|7z|ARM64 via pacote Kali
+7zip|base|RECOMMENDED|apt|7zip|7z|ARM64 via pacote Kali
 tar|base|CORE|apt|tar|tar --version|ARM64 via pacote Kali
 gzip|base|CORE|apt|gzip|gzip --version|ARM64 via pacote Kali
 bzip2|base|CORE|apt|bzip2|bzip2 --version|ARM64 via pacote Kali

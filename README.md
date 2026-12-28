@@ -6,12 +6,48 @@ A ideia do projeto é tratar a preparação da máquina como software profission
 
 > Use este projeto somente em ambientes próprios, laboratórios ou escopos formalmente autorizados. Ferramentas de reconhecimento, enumeração, fuzzing e exploração podem causar impacto real em sistemas de terceiros.
 
+## Preparar a conta e as ferramentas de uma vez
+
+Dentro da pasta do projeto em um Kali ARM64 ou AMD64 com `python3-apt`, execute uma vez com a conta que já administra a máquina.
+
+```bash
+sudo ./install.sh --auto
+```
+
+O modo automático atualiza o catálogo do APT, calcula as dependências, cria a conta local `diogo` se necessário e tenta instalar ou atualizar as **28 ferramentas** dos seis perfis. O único pedido de autorização é o do próprio `sudo`, quando necessário. O script não inicia os outros instaladores nem cria pastas de projetos, clientes, laboratórios ou relatórios.
+
+**Para uma conta nova**, defina a senha na conta administrativa atual antes de trocar de usuário. Sem esse passo, o login por senha fica bloqueado.
+
+```bash
+sudo passwd diogo
+```
+
+Se `diogo` já existia, a senha, os grupos, os arquivos e o shell são preservados. Não é necessário redefinir a senha.
+
+Para ver o plano antes, use `./install.sh --auto --dry-run`. A prévia usa os índices existentes e não altera contas nem pacotes. Consulte o [catálogo completo dos 33 módulos](docs/CATALOGO.md) para distinguir as 28 ferramentas das demais entradas.
+
+## Instalar só ferramentas
+
+Em um Kali ARM64 ou AMD64, abra o terminal na pasta do projeto. O primeiro comando lista seis perfis. O segundo calcula uma prévia com versões, dependências, download e uso de disco.
+
+```bash
+./install.sh --tools
+./install.sh --tools terminal pcap
+```
+
+Os perfis são `terminal`, `pcap`, `auditoria`, `cloud`, `forense` e `relatorios`. Também é possível escolher ferramentas pelo nome, por exemplo `./install.sh --tools micro tmux exiftool`. Para consultar atualizações apenas das ferramentas desses perfis que já estão instaladas, use `./install.sh --tools --installed-only`.
+
+A aplicação exige `sudo`, a opção `--apply` e a confirmação do plano exibido. O fluxo bloqueia remoções, mudanças nos pacotes de kernel e alterações em pacotes já instalados fora da seleção. Ele usa os índices locais e o pacote `python3-apt`. Consulte [perfis e instalação](docs/INSTALLATION.md) antes de aplicar.
+
+Essas proteções valem para `--auto`, `--tools` e os módulos 21, 24, 25 e 30. O módulo 05 oferece atualização geral do sistema e é independente.
+
 ## Status atual
 
 O repositório já possui a estrutura principal do KALI SETUP:
 
 - Módulos reais de `01` a `17`, incluindo preparação do sistema, runtimes e ferramentas de rede, reconhecimento, Web e validação de vulnerabilidades.
-- Módulos planejados de `18` a `30`, já criados como placeholders documentados para senhas, Active Directory, OSINT, Cloud, Mobile, Wireless, Forense, Relatórios, Wordlists, Laboratórios, PATH, Validação e Atualização.
+- Ferramentas do APT nos módulos `21`, `24`, `25` e `30`. Os módulos `31` a `33` cobrem CMS, APIs e desempenho.
+- Módulos planejados de `18` a `20`, `22`, `23` e de `26` a `29`.
 - Inventários parseáveis em `config/*.txt`, usados pelos módulos e scripts auxiliares para decidir o que instalar, validar ou ignorar.
 - Documentação complementar em `docs/`.
 - Scripts auxiliares em `scripts/` para validação, edição de chaves, exportação segura de variáveis e manutenção de ferramentas.
@@ -31,6 +67,7 @@ kali-setup/
 │   ├── 14-packages-network.txt
 │   ├── 17-packages-vulnerability.txt
 │   ├── 16-packages-web.txt
+│   ├── 30-packages-tools.txt
 │   ├── 31-packages-cms.txt
 │   ├── 32-tools-api.txt
 │   ├── 33-tools-load-testing.txt
@@ -56,6 +93,7 @@ kali-setup/
 ├── docs/
 │   ├── API-KEYS.md
 │   ├── AUTHORIZED-USE.md
+│   ├── CATALOGO.md
 │   ├── INSTALLATION.md
 │   ├── MAINTENANCE.md
 │   ├── TOOL-INVENTORY.md
@@ -106,6 +144,7 @@ kali-setup/
     ├── edit-api-keys.sh
     ├── export-api-keys.sh
     ├── show-tool-inventory.sh
+    ├── tool_profiles.py
     ├── update-git-tools.sh
     ├── update-go-tools.sh
     └── update-python-tools.sh
@@ -188,16 +227,10 @@ Abra o menu interativo:
 ./install.sh
 ```
 
-Execute um módulo específico pelo orquestrador:
+Para consultar as ferramentas de análise forense pelo menu de módulos, use a prévia do módulo 24.
 
 ```bash
-sudo ./install.sh --module 05
-```
-
-Ou execute diretamente o módulo desejado:
-
-```bash
-sudo ./modules/05-update-system.sh
+./install.sh --module 24
 ```
 
 Os atalhos de categoria incluem `recon`, `cms`, `api` e `load`. Para reconhecimento:
@@ -229,26 +262,9 @@ O módulo 33 instala k6, JMeter, Locust, wrk, Vegeta, Gatling, Siege,
 ApacheBench, h2load, SlowHTTPTest, hey e Bombardier. Ele não inicia testes nem
 altera limites do sistema.
 
-## Fluxo recomendado de primeira instalação
+## Configuração completa da estação
 
-Em uma instalação nova do Kali, um fluxo seguro e previsível seria:
-
-```bash
-sudo ./modules/01-create-user.sh
-sudo ./modules/02-hostname.sh
-sudo ./modules/04-configure-api-keys.sh
-sudo ./modules/05-update-system.sh
-sudo ./modules/06-base-packages.sh
-sudo ./modules/07-create-directories.sh
-sudo ./modules/08-configure-shell.sh
-sudo ./modules/09-configure-git.sh
-sudo ./modules/10-install-python.sh
-sudo ./modules/11-install-go.sh
-sudo ./modules/12-install-rust.sh
-sudo ./modules/13-install-docker.sh
-sudo ./modules/14-install-network-tools.sh
-sudo ./modules/15-install-recon-tools.sh
-```
+Depois de consultar os [perfis de ferramentas](docs/INSTALLATION.md), revise os demais módulos individualmente com `./install.sh --list`. Eles têm escopos e regras diferentes. A seleção de ferramentas funciona sem configurar usuários, hostname, chaves de API ou serviços.
 
 O módulo `03-remove-user.sh` é intencionalmente separado porque remove o usuário legado `parallels`. Ele é destrutivo e só deve ser executado quando você realmente quiser remover esse usuário:
 
@@ -361,7 +377,7 @@ Responsabilidades:
 - oferecer modo `--dry-run`;
 - validar sintaxe dos scripts com `bash -n`;
 - pedir confirmação antes de módulos sensíveis;
-- manter o operador no controle, sem executar tudo automaticamente.
+- oferecer um fluxo automático limitado à conta pessoal e aos seis perfis de ferramentas.
 
 Comandos úteis:
 
@@ -369,7 +385,7 @@ Comandos úteis:
 ./install.sh --list
 ./install.sh --validate
 ./install.sh --dry-run --module 15
-sudo ./install.sh --module 05
+./install.sh --tools --installed-only
 sudo ./install.sh --category recon
 ```
 
@@ -418,28 +434,9 @@ Essa biblioteca não executa alterações no sistema quando é carregada. Ela ap
 
 ### `modules/01-create-user.sh`
 
-Cria e configura o usuário principal do ambiente.
+Cria a conta local `diogo` com nome Diogo Frota, pasta padrão `/home/diogo`, shell Bash e grupo `sudo`. Uma conta existente é preservada. Se houver um grupo ou uma pasta órfã com o mesmo nome, o módulo interrompe a criação para evitar sobrescrita.
 
-Configuração padrão:
-
-- usuário: `diogo`
-- nome completo: `Diogo Frota`
-- home: `/home/diogo`
-- shell: `/bin/bash`
-- grupo administrativo: `sudo`
-
-O que faz:
-
-- confirma execução como root;
-- valida nome de usuário;
-- verifica se o usuário já existe;
-- cria o usuário quando necessário;
-- garante home correto;
-- define shell padrão;
-- adiciona o usuário ao grupo `sudo`;
-- valida o resultado final.
-
-Não altera hostname, não remove usuários e não instala ferramentas.
+Na execução direta, o módulo usa `passwd` para solicitar a senha de uma conta nova. No modo `--auto`, a definição fica para depois. A opção `--preview` do módulo só descreve a ação.
 
 ### `modules/02-hostname.sh`
 
@@ -547,7 +544,7 @@ Tipos de pacotes cobertos:
 
 - download e HTTP: `curl`, `wget`;
 - Git e JSON/YAML: `git`, `jq`, `yq`;
-- compactação: `zip`, `unzip`, `tar`, `gzip`, `bzip2`, `xz-utils`, `p7zip-full`;
+- compactação: `zip`, `unzip`, `tar`, `gzip`, `bzip2`, `xz-utils`, `7zip`;
 - terminal e busca: `tmux`, `screen`, `ripgrep`, `fd-find`, `fzf`;
 - editores: `nano`, `vim`;
 - compilação: `build-essential`, `gcc`, `g++`, `make`, `cmake`, `pkg-config`;
@@ -556,7 +553,7 @@ Tipos de pacotes cobertos:
 
 ### `modules/07-create-directories.sh`
 
-Cria uma estrutura profissional no home do usuário.
+Módulo opcional, executado somente se escolhido manualmente. Cria uma estrutura de trabalho no diretório pessoal. O modo `--auto` pula este módulo.
 
 Diretórios criados:
 
@@ -932,20 +929,7 @@ Deve separar ferramentas que exigem API keys e documentar limites de privacidade
 
 ### `modules/21-install-cloud-tools.sh`
 
-Módulo planejado para Cloud Security.
-
-Escopo documentado:
-
-- `awscli`;
-- `azure-cli`;
-- `gcloud`;
-- `scoutsuite`;
-- `prowler`;
-- `roadrecon`;
-- `checkov`;
-- ferramentas IaC.
-
-Não deve armazenar credenciais cloud em texto puro.
+Mostra o plano para AWS CLI e Trivy. Corresponde ao perfil `cloud`. Não configura contas ou credenciais.
 
 ### `modules/22-install-mobile-tools.sh`
 
@@ -975,32 +959,11 @@ Deve documentar legalidade, modo monitor, drivers e limitações de VM.
 
 ### `modules/24-install-forensics-tools.sh`
 
-Módulo planejado para forense defensiva.
-
-Escopo documentado:
-
-- `sleuthkit`;
-- Autopsy quando adequado;
-- Volatility;
-- `exiftool`;
-- `binwalk`;
-- ferramentas de imagem.
-
-Deve separar evidência original de cópias de trabalho.
+Mostra o plano do perfil `forense` para examinar arquivos, metadados, bancos SQLite e imagens de disco. Trabalhe em cópias das evidências.
 
 ### `modules/25-install-reporting-tools.sh`
 
-Módulo planejado para relatórios.
-
-Escopo documentado:
-
-- `pandoc`;
-- LaTeX opcional;
-- templates;
-- screenshots;
-- organização de evidências.
-
-Não deve incluir dados reais de cliente no repositório.
+Mostra o plano do perfil `relatorios` com LibreOffice Writer, Pandoc e Flameshot.
 
 ### `modules/26-install-wordlists.sh`
 
@@ -1063,17 +1026,7 @@ Não deve executar scans externos.
 
 ### `modules/30-update-security-tools.sh`
 
-Módulo planejado para atualização de ferramentas.
-
-Escopo documentado:
-
-- APT;
-- Go;
-- pipx;
-- Cargo;
-- Git;
-- logs sem secrets;
-- confirmação antes de atualizar.
+Consulta atualizações disponíveis para as ferramentas APT dos seis perfis que já estão instaladas. Equivale a `./install.sh --tools --installed-only`. Consulte o [guia de instalação](docs/INSTALLATION.md) para aplicar uma seleção.
 
 ## Scripts auxiliares
 
@@ -1360,6 +1313,10 @@ Categorias principais:
 - `network`: rede básica.
 - `shell`: melhoria de terminal.
 
+### `config/30-packages-tools.txt`
+
+Contém as ferramentas adicionais dos [seis perfis](docs/INSTALLATION.md). O seletor em `scripts/tool_profiles.py` também lê entradas específicas dos inventários 06, 14 e 17, sem executar esses módulos.
+
 ### `config/14-packages-network.txt`
 
 Inventário de ferramentas de rede instaladas pelo módulo `14`.
@@ -1554,7 +1511,7 @@ Prioridades:
 
 - `CORE`: ferramenta essencial instalada pelo módulo responsável.
 - `RECOMMENDED`: ferramenta recomendada para workstation profissional.
-- `OPTIONAL`: ferramenta útil; os módulos `10` e `11` instalam automaticamente, enquanto módulos interativos como o `15` pedem confirmação.
+- `OPTIONAL`: ferramenta útil; os módulos `10` e `11` instalam automaticamente, e o módulo `15` também aceita essa prioridade. A execução depende do método de cada registro.
 - `LEGACY`: documentada, mas não instalada.
 - `UNSUPPORTED`: recusada até nova validação.
 
@@ -1638,7 +1595,7 @@ Esta seção resume o uso das ferramentas presentes nos inventários.
 - `git`: versionamento e obtenção de projetos quando revisados.
 - `jq`: processamento JSON.
 - `yq`: processamento YAML.
-- `zip`, `unzip`, `tar`, `gzip`, `bzip2`, `xz-utils`, `p7zip-full`: compactação e extração.
+- `zip`, `unzip`, `tar`, `gzip`, `bzip2`, `xz-utils`, `7zip`: compactação e extração.
 - `file`: identificação de tipo de arquivo.
 - `rsync`: cópia eficiente de diretórios.
 - `ripgrep`: busca rápida em código e logs.
@@ -1717,7 +1674,7 @@ Esta seção resume o uso das ferramentas presentes nos inventários.
 - `scoutsuite`: auditoria cloud.
 - `roadrecon`: enumeração Azure/Entra ID.
 - `checkov`: validação de IaC.
-- AWS, Azure e GCP CLIs estão planejadas no módulo `21`.
+- O módulo `21` inclui AWS CLI e Trivy. Azure CLI e Google Cloud CLI ficam fora desse perfil.
 
 ### Containers e laboratórios
 
