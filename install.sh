@@ -266,13 +266,29 @@ interactive_menu() {
 
 main() {
     local modulo=''
+    local option=''
 
     discover_project_root
 
     case "${1:-}" in
+        '--auto')
+            case "$#" in
+                1) ;;
+                2) [[ "$2" == --dry-run ]] || { error 'Uso: ./install.sh --auto [--dry-run]'; exit 1; } ;;
+                *) error 'Uso: ./install.sh --auto [--dry-run]'; exit 1 ;;
+            esac
+            validate_module_file '01-create-user.sh'
+            exec /usr/bin/python3 -I "${PROJECT_ROOT}/scripts/tool_profiles.py" "$@"
+            ;;
         '--tools')
             shift
-            /usr/bin/python3 -I "${PROJECT_ROOT}/scripts/tool_profiles.py" "$@"
+            for option in "$@"; do
+                if [[ "$option" == --auto ]]; then
+                    error 'Use --auto como opção principal.'
+                    exit 1
+                fi
+            done
+            exec /usr/bin/python3 -I "${PROJECT_ROOT}/scripts/tool_profiles.py" "$@"
             ;;
         '--list')
             list_modules
@@ -317,7 +333,7 @@ main() {
             interactive_menu
             ;;
         *)
-            error "Uso: ./install.sh --tools [perfil ...] [--apply] | --list | --module 24 | --category recon|cms|api|load | --validate | --dry-run --module 15"
+            error "Uso: ./install.sh --auto [--dry-run] | --tools [perfil ...] [--apply] | --list | --module 24 | --category recon|cms|api|load | --validate | --dry-run --module 15"
             exit 1
             ;;
     esac

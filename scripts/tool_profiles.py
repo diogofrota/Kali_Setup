@@ -1,4 +1,4 @@
-"""Perfis locais de ferramentas. Só aplica o plano exibido e confirmado."""
+"""Perfis locais de ferramentas. O modo automático usa apenas os seis perfis locais."""
 import argparse
 from contextlib import nullcontext
 import os
@@ -71,6 +71,10 @@ def output(*command):
     return subprocess.check_output(command, text=True).strip()
 
 
+class Refused(RuntimeError):
+    """O conjunto de ferramentas não satisfaz as restrições da instalação."""
+
+
 def check_plan(cache, targets, arch, held):
     changes = sorted(cache.get_changes(), key=lambda pkg: pkg.fullname)
     blocked = []
@@ -97,33 +101,63 @@ def check_plan(cache, targets, arch, held):
         if not sources or not all(origin.trusted and origin.origin == "Kali" for origin in sources):
             blocked.append(f"{name} (sem origem Kali autenticada)")
     if blocked:
-        raise SystemExit("Plano recusado. Nenhum pacote foi aplicado.\n- " + "\n- ".join(blocked))
+        raise Refused("Plano recusado. " + ", ".join(blocked))
     return changes
 
 
-def plan(cache, selected, installed_only, arch):
+def resolve(cache, targets, arch, held):
+    cache.clear()
+    for name in targets:
+        pkg = cache[name]
+        automatic = pkg.is_installed and pkg.is_auto_installed
+        pkg.mark_install(auto_fix=False, auto_inst=True, from_user=not automatic)
+    changes = check_plan(cache, targets, arch, held)
+    planned = {pkg.shortname: pkg.candidate.version for pkg in changes}
+    for name, version in targets.items():
+        if planned.get(name) != version:
+            raise Refused(f"O APT não resolveu {name} na versão solicitada.")
+    return changes
+
+
+def plan(cache, selected, installed_only, arch, automatic):
     if cache.dpkg_journal_dirty or cache.broken_count or cache.req_reinstall_pkgs:
         raise SystemExit("O APT tem pendências. Resolva-as antes de alterar ferramentas.")
     held = set(output("/usr/bin/apt-mark", "showhold").splitlines())
-    targets = {}
+    targets, skipped = {}, {}
     print(f"Arquitetura nativa: {arch}  |  versões dos índices locais do APT")
     for name in sorted(selected):
         pkg = cache[name] if name in cache else None
         if installed_only and (pkg is None or not pkg.installed):
             continue
         if pkg is None or pkg.candidate is None:
-            raise SystemExit(f"{name} sem versão candidata. Confira os índices ou escolha uma ferramenta.")
+            if not automatic:
+                raise SystemExit(f"{name} sem versão candidata. Confira os índices.")
+            skipped[name] = "sem versão candidata nos índices"
+            continue
         if pkg.installed and not pkg.is_upgradable:
             print(f"  {name:<26} {pkg.installed.version} (sem atualização candidata)")
             continue
         targets[name] = pkg.candidate.version
-        pkg.mark_install(auto_fix=False, auto_inst=True, from_user=not pkg.is_auto_installed)
 
-    changes = check_plan(cache, targets, arch, held)
-    planned = {pkg.shortname: pkg.candidate.version for pkg in changes}
-    for name, version in targets.items():
-        if planned.get(name) != version:
-            raise SystemExit(f"O APT não resolveu {name} na versão solicitada. Plano cancelado.")
+    try:
+        changes = resolve(cache, targets, arch, held)
+    except Refused:
+        if not automatic:
+            raise
+        # Considera conjuntos cumulativos. Nunca aplica o plano recusado ou uma
+        # ferramenta isolada sem conferir novamente a transação completa.
+        accepted = {}
+        for name, version in targets.items():
+            candidate = {**accepted, name: version}
+            try:
+                resolve(cache, candidate, arch, held)
+            except Refused as exc:
+                skipped[name] = str(exc)
+            else:
+                accepted = candidate
+        targets = accepted
+        changes = resolve(cache, targets, arch, held)
+
     for pkg in changes:
         old = pkg.installed.version if pkg.installed else "novo"
         role = "ferramenta" if pkg.shortname in targets else "dependência"
@@ -131,7 +165,29 @@ def plan(cache, selected, installed_only, arch):
     if changes:
         print(f"Download: {cache.required_download / 2**20:.1f} MiB | "
               f"Impacto no disco: {cache.required_space / 2**20:+.1f} MiB")
-    return changes
+    if automatic:
+        print(f"{len(selected)} selecionadas, {len(targets)} a instalar ou atualizar, "
+              f"{len(selected) - len(targets) - len(skipped)} sem mudança, "
+              f"{len(skipped)} pendentes.")
+        for name, reason in skipped.items():
+            print(f"  Pendente: {name} — {reason}")
+    return changes, skipped
+
+
+def setup_account(preview):
+    module = CONFIG.parent / "modules" / "01-create-user.sh"
+    if module.is_symlink() or not module.is_file():
+        raise SystemExit("Módulo da conta indisponível.")
+    subprocess.run([str(module), "--preview" if preview else "--defer-password"], check=True)
+
+
+def prepare_automatic(apt_pkg):
+    os.environ.update(DEBIAN_FRONTEND="noninteractive", APT_LISTCHANGES_FRONTEND="none",
+                      NEEDRESTART_MODE="l", UCF_FORCE_CONFFOLD="1")
+    apt_pkg.config.set("DPkg::Options::", "--force-confold")
+    # Atualiza somente os índices. Nenhum pacote é aplicado por este comando.
+    subprocess.run(["/usr/bin/apt-get", "--error-on=any", "update"],
+                   check=True, stdin=subprocess.DEVNULL)
 
 
 def main():
@@ -144,16 +200,29 @@ def main():
                         help="Limita a atualização às ferramentas já instaladas.")
     parser.add_argument("--apply", action="store_true",
                         help="Aplica o plano após confirmação interativa como root.")
+    parser.add_argument("--auto", action="store_true",
+                        help="Configura a conta e as ferramentas dos seis perfis sem confirmações.")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Mostra o plano automático sem alterar contas ou pacotes.")
     args = parser.parse_intermixed_args()
+    if args.auto and (args.apply or args.items or args.installed_only):
+        parser.error("--auto aceita apenas --dry-run.")
+    if args.dry_run and not args.auto:
+        parser.error("Para a prévia seletiva, basta omitir --apply.")
+    automated_install = args.auto and not args.dry_run
+    if automated_install and os.geteuid() != 0:
+        parser.error("Use sudo ./install.sh --auto ou ./install.sh --auto --dry-run.")
     groups = profiles()
-    if not args.items and not args.installed_only:
+    if not args.auto and not args.items and not args.installed_only:
         if args.apply:
             parser.error("Escolha um perfil ou uma ferramenta.")
         for name, items in groups.items():
             print(f"{name:<12} {' '.join(items)}")
         print("Para simular, use ./install.sh --tools terminal")
         return
-    selected = select(groups, args.items or groups.keys())
+    automatic_groups = ("terminal", "pcap", "auditoria", "cloud", "forense", "relatorios")
+    items = automatic_groups if args.auto else (args.items or groups.keys())
+    selected = select(groups, items)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
     if args.apply and (os.geteuid() != 0 or not sys.stdin.isatty() or not sys.stdout.isatty()):
         parser.error("--apply exige sudo e terminal interativo.")
@@ -173,25 +242,37 @@ def main():
         raise SystemExit(f"Arquitetura não suportada ou divergente entre APT e dpkg ({arch}).")
     apt_pkg.config.set("APT::Install-Recommends", "false")
     apt_pkg.config.set("APT::Install-Suggests", "false")
-    # Uma única resolução, sob o lock no modo de aplicação. Não chama apt-get install depois.
-    lock = apt_pkg.SystemLock() if args.apply else nullcontext()
+    if args.auto:
+        setup_account(preview=True)
+    if automated_install:
+        # Impede que scripts de pacotes leiam respostas do terminal em lote.
+        with open(os.devnull, "rb") as empty_input:
+            os.dup2(empty_input.fileno(), 0)
+        prepare_automatic(apt_pkg)
+    apply = args.apply or automated_install
+    lock = apt_pkg.SystemLock() if apply else nullcontext()
     with lock:
         if output("/usr/bin/dpkg", "--audit"):
             raise SystemExit("O dpkg tem pendências. Consulte dpkg --audit.")
         cache = apt.Cache()
-        changes = plan(cache, selected, args.installed_only, arch)
-        if not changes:
-            print("Nenhuma mudança para a seleção.")
+        changes, skipped = plan(cache, selected, args.installed_only, arch, args.auto)
+        if not apply:
+            print("Simulação concluída. Nenhuma conta ou pacote alterado.")
             return
-        if not args.apply:
-            print("Simulação concluída. Para aplicar, repita a seleção com sudo e --apply.")
-            return
-        if input("Digite APLICAR para confirmar este plano: ") != "APLICAR":
-            print("Operação cancelada.")
-            return
-        if not cache.commit(allow_unauthenticated=False):
-            raise SystemExit("O APT não concluiu a operação. Confira o estado dos pacotes.")
-        print("Operação concluída.")
+        if automated_install:
+            setup_account(preview=False)
+        if changes:
+            if args.apply and input("Digite APLICAR para confirmar este plano: ") != "APLICAR":
+                print("Operação cancelada.")
+                return
+            if not cache.commit(allow_unauthenticated=False):
+                raise SystemExit("O APT não concluiu a operação. Confira o estado dos pacotes.")
+        else:
+            print("Nenhuma mudança de pacotes necessária para o plano aprovado.")
+    if skipped:
+        print("Execução parcial. Pendências: " + ", ".join(skipped), file=sys.stderr)
+        sys.exit(2)
+    print("Operação concluída.")
 
 
 if __name__ == "__main__":

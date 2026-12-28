@@ -6,6 +6,26 @@ A ideia do projeto é tratar a preparação da máquina como software profission
 
 > Use este projeto somente em ambientes próprios, laboratórios ou escopos formalmente autorizados. Ferramentas de reconhecimento, enumeração, fuzzing e exploração podem causar impacto real em sistemas de terceiros.
 
+## Preparar a conta e as ferramentas de uma vez
+
+Dentro da pasta do projeto em um Kali ARM64 ou AMD64 com `python3-apt`, execute uma vez com a conta que já administra a máquina.
+
+```bash
+sudo ./install.sh --auto
+```
+
+O modo automático atualiza o catálogo do APT, calcula as dependências, cria a conta local `diogo` se necessário e tenta instalar ou atualizar as **28 ferramentas** dos seis perfis. O único pedido de autorização é o do próprio `sudo`, quando necessário. O script não inicia os outros instaladores nem cria pastas de projetos, clientes, laboratórios ou relatórios.
+
+**Para uma conta nova**, defina a senha na conta administrativa atual antes de trocar de usuário. Sem esse passo, o login por senha fica bloqueado.
+
+```bash
+sudo passwd diogo
+```
+
+Se `diogo` já existia, a senha, os grupos, os arquivos e o shell são preservados. Não é necessário redefinir a senha.
+
+Para ver o plano antes, use `./install.sh --auto --dry-run`. A prévia usa os índices existentes e não altera contas nem pacotes. Consulte o [catálogo completo dos 33 módulos](docs/CATALOGO.md) para distinguir as 28 ferramentas das demais entradas.
+
 ## Instalar só ferramentas
 
 Em um Kali ARM64 ou AMD64, abra o terminal na pasta do projeto. O primeiro comando lista seis perfis. O segundo calcula uma prévia com versões, dependências, download e uso de disco.
@@ -19,7 +39,7 @@ Os perfis são `terminal`, `pcap`, `auditoria`, `cloud`, `forense` e `relatorios
 
 A aplicação exige `sudo`, a opção `--apply` e a confirmação do plano exibido. O fluxo bloqueia remoções, mudanças nos pacotes de kernel e alterações em pacotes já instalados fora da seleção. Ele usa os índices locais e o pacote `python3-apt`. Consulte [perfis e instalação](docs/INSTALLATION.md) antes de aplicar.
 
-Essas proteções valem para `--tools` e os módulos 21, 24, 25 e 30. O módulo 05 oferece atualização geral do sistema e é independente.
+Essas proteções valem para `--auto`, `--tools` e os módulos 21, 24, 25 e 30. O módulo 05 oferece atualização geral do sistema e é independente.
 
 ## Status atual
 
@@ -73,6 +93,7 @@ kali-setup/
 ├── docs/
 │   ├── API-KEYS.md
 │   ├── AUTHORIZED-USE.md
+│   ├── CATALOGO.md
 │   ├── INSTALLATION.md
 │   ├── MAINTENANCE.md
 │   ├── TOOL-INVENTORY.md
@@ -356,7 +377,7 @@ Responsabilidades:
 - oferecer modo `--dry-run`;
 - validar sintaxe dos scripts com `bash -n`;
 - pedir confirmação antes de módulos sensíveis;
-- manter o operador no controle, sem executar tudo automaticamente.
+- oferecer um fluxo automático limitado à conta pessoal e aos seis perfis de ferramentas.
 
 Comandos úteis:
 
@@ -413,28 +434,9 @@ Essa biblioteca não executa alterações no sistema quando é carregada. Ela ap
 
 ### `modules/01-create-user.sh`
 
-Cria e configura o usuário principal do ambiente.
+Cria a conta local `diogo` com nome Diogo Frota, pasta padrão `/home/diogo`, shell Bash e grupo `sudo`. Uma conta existente é preservada. Se houver um grupo ou uma pasta órfã com o mesmo nome, o módulo interrompe a criação para evitar sobrescrita.
 
-Configuração padrão:
-
-- usuário: `diogo`
-- nome completo: `Diogo Frota`
-- home: `/home/diogo`
-- shell: `/bin/bash`
-- grupo administrativo: `sudo`
-
-O que faz:
-
-- confirma execução como root;
-- valida nome de usuário;
-- verifica se o usuário já existe;
-- cria o usuário quando necessário;
-- garante home correto;
-- define shell padrão;
-- adiciona o usuário ao grupo `sudo`;
-- valida o resultado final.
-
-Não altera hostname, não remove usuários e não instala ferramentas.
+Na execução direta, o módulo usa `passwd` para solicitar a senha de uma conta nova. No modo `--auto`, a definição fica para depois. A opção `--preview` do módulo só descreve a ação.
 
 ### `modules/02-hostname.sh`
 
@@ -551,7 +553,7 @@ Tipos de pacotes cobertos:
 
 ### `modules/07-create-directories.sh`
 
-Cria uma estrutura profissional no home do usuário.
+Módulo opcional, executado somente se escolhido manualmente. Cria uma estrutura de trabalho no diretório pessoal. O modo `--auto` pula este módulo.
 
 Diretórios criados:
 
@@ -1509,7 +1511,7 @@ Prioridades:
 
 - `CORE`: ferramenta essencial instalada pelo módulo responsável.
 - `RECOMMENDED`: ferramenta recomendada para workstation profissional.
-- `OPTIONAL`: ferramenta útil; os módulos `10` e `11` instalam automaticamente, enquanto módulos interativos como o `15` pedem confirmação.
+- `OPTIONAL`: ferramenta útil; os módulos `10` e `11` instalam automaticamente, e o módulo `15` também aceita essa prioridade. A execução depende do método de cada registro.
 - `LEGACY`: documentada, mas não instalada.
 - `UNSUPPORTED`: recusada até nova validação.
 

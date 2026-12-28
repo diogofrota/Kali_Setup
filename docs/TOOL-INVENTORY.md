@@ -1,5 +1,7 @@
 # Inventário de ferramentas
 
+Veja a [lista completa por nome e módulo](CATALOGO.md), com as 28 entradas do modo automático em separado.
+
 Para consultar os perfis locais, use `./install.sh --tools`. O arquivo `config/30-packages-tools.txt` registra as novas ferramentas opcionais. Os perfis também reutilizam entradas dos arquivos 06, 14 e 17. Veja a [tabela de perfis](INSTALLATION.md) para escolher grupos e simular alterações com o APT.
 
 O inventário geral abaixo cobre outros módulos. Estar na tabela não inclui uma ferramenta automaticamente nos perfis.
@@ -14,7 +16,7 @@ Prioridades:
 
 - CORE: instalado por padrão pelo módulo responsável.
 - RECOMMENDED: instalado por padrão, com foco em workstation profissional.
-- OPTIONAL: os módulos 10 e 11 instalam automaticamente; módulos interativos, como o 15, pedem confirmação.
+- OPTIONAL: os módulos 10 e 11 instalam automaticamente; o módulo 15 também aceita essa prioridade, conforme o método de cada registro.
 - LEGACY: documentado, mas não instalado.
 - UNSUPPORTED: recusado até nova validação.
 
