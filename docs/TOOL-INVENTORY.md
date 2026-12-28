@@ -1,5 +1,9 @@
 # Inventário de ferramentas
 
+Para consultar os perfis locais, use `./install.sh --tools`. O arquivo `config/30-packages-tools.txt` registra as novas ferramentas opcionais. Os perfis também reutilizam entradas dos arquivos 06, 14 e 17. Veja a [tabela de perfis](INSTALLATION.md) para escolher grupos e simular alterações com o APT.
+
+O inventário geral abaixo cobre outros módulos. Estar na tabela não inclui uma ferramenta automaticamente nos perfis.
+
 Formato dos arquivos `config/*.txt`:
 
 ```text
